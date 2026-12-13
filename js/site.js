@@ -1,10 +1,22 @@
 (() => {
-  const pages = window.sitePages;
-  const pdfUrl = 'https://drive.google.com/file/d/1PKjcVkaYA5Xisbf_J186vOAE_2Fwh7Qy/view?usp=drivesdk';
-  const pageRoot = document.getElementById('site-content');
+  const menuPages = new Set([...document.querySelectorAll('#navigation a[data-route]')]
+    .map(a => a.dataset.route.split('/')[1]));
+  function readAnchor() {
+    const hash = location.hash.slice(1);
+    const [, section, anchor = ''] = hash.split('/');
+    if (hash.startsWith('/') && menuPages.has(section)) {
+      const file = section === 'home' ? 'index.html' : section + '.html';
+      const path = section === 'home' && location.protocol !== 'file:' ? './' : file;
+      location.replace(path + (anchor ? '#' + anchor : ''));
+      return null;
+    }
+    try { return decodeURIComponent(hash); } catch { return ''; }
+  }
+  let currentAnchor = readAnchor();
+  if (currentAnchor === null) return;
+  const englishTitle = document.title;
   let retainedLanguage = 'en';
   try { retainedLanguage = localStorage.getItem('fd-language') === 'it' ? 'it' : 'en'; } catch (_) {}
-  let currentPage = '', currentAnchor = '', pageController;
   let revealCurrent = () => {};
   function setupOriginalPage() {
 (() => {
@@ -42,9 +54,7 @@
     document.querySelectorAll('[data-href-en][data-href-it]').forEach(el => {
       el.href = lang === 'it' ? el.dataset.hrefIt : el.dataset.hrefEn;
     });
-    const pageNames = { 'index.html':['Home','Home'], 'research.html':['Research','Ricerca'], 'publications.html':['Publications','Pubblicazioni'], 'teaching.html':['Teaching','Didattica'], 'curriculum.html':['Curriculum','Curriculum'], 'activities.html':['Activities','Attività'], 'outreach.html':['Outreach','Divulgazione'] };
-    const pageName = pageNames[document.body.dataset.page];
-    if (pageName) document.title = pageName[lang === 'it' ? 1 : 0] + ' — Francesco Dell’Accio';
+    document.title = lang === 'it' ? document.body.dataset.titleIt : englishTitle;
     document.querySelectorAll('[data-en][data-it]').forEach(el => { el.textContent = el.dataset[lang]; });
     document.querySelectorAll('[data-placeholder-en]').forEach(el => { el.placeholder = lang === 'it' ? el.dataset.placeholderIt : el.dataset.placeholderEn; });
     document.querySelectorAll('[data-lang]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === lang)));
@@ -65,7 +75,7 @@
     if (e.key === 'Escape' && menu.classList.contains('open')) {
       menu.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); toggle.focus();
     }
-  }, {signal: pageController.signal});
+  });
   if (search) {
     search.addEventListener('input', filterPapers);
     year.addEventListener('change', filterPapers);
@@ -131,48 +141,21 @@
 })();
 
   }
-  function closeMenu() {
-    document.getElementById('navigation')?.classList.remove('open');
-    document.getElementById('menu-toggle')?.setAttribute('aria-expanded','false');
+  setupOriginalPage();
+  function followAnchor() {
+    currentAnchor = readAnchor();
+    if (currentAnchor === null) return;
+    document.getElementById('navigation').classList.remove('open');
+    document.getElementById('menu-toggle').setAttribute('aria-expanded','false');
+    if (currentAnchor) revealCurrent();
+    else window.scrollTo(0,0);
   }
-  function renderRoute(hash = location.hash) {
-    const route=hash.replace(/^#\/?/,'').split('/');
-    const page=Object.prototype.hasOwnProperty.call(pages,route[0]) ? route[0] : 'home';
-    try { currentAnchor=decodeURIComponent(route.slice(1).join('/')); } catch (_) {currentAnchor='';}
-    if (page===currentPage) {
-      closeMenu();
-      if(currentAnchor) revealCurrent(); else window.scrollTo(0,0);
-      return;
+  window.addEventListener('hashchange', followAnchor);
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-route]');
+    if (link && link.hash && link.href === location.href) {
+      event.preventDefault();
+      followAnchor();
     }
-    const firstRender=!currentPage;
-    pageController?.abort();
-    pageController=new AbortController();
-    currentPage=page;
-    document.body.dataset.page=(page==='home'?'index':page)+'.html';
-    pageRoot.innerHTML=pages[page];
-    pageRoot.querySelectorAll('[data-local-asset]').forEach(el=>{el.src='images/' + el.dataset.localAsset;});
-    pageRoot.querySelectorAll('[data-local-pdf]').forEach(el=>{
-      el.href=pdfUrl;el.removeAttribute('download');el.target='_blank';el.rel='noopener noreferrer';
-    });
-    setupOriginalPage();
-    if(!currentAnchor) window.scrollTo(0,0);
-    if(!firstRender && !currentAnchor) {
-      const heading=pageRoot.querySelector('h1');
-      heading?.setAttribute('tabindex','-1');
-      heading?.focus({preventScroll:true});
-    }
-  }
-  pageRoot.addEventListener('click',event=>{
-    const link=event.target.closest('a[data-route]');
-    if(!link)return;
-    event.preventDefault();event.stopPropagation();
-    renderRoute(link.dataset.route);
-  },true);
-  pageRoot.addEventListener('keydown',event=>{
-    const link=event.target.closest('a[data-route]');
-    if(link && event.key==='Enter'){event.preventDefault();renderRoute(link.dataset.route);}
   });
-  window.addEventListener('hashchange',()=>renderRoute());
-  window.addEventListener('popstate',()=>renderRoute());
-  renderRoute();
 })();

@@ -11,6 +11,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  p.on('requestfailed',r=>errors.push(r.url().slice(0,80)));
  const url=process.argv[3]||require('url').pathToFileURL(process.cwd()+'/index.html').href;
  for(const name of ['home','research','publications','teaching','activities','outreach','curriculum']){
+ await p.mouse.move(0,0);
  await p.goto(url+'#/'+name);
  await p.waitForSelector('body[data-page="'+(name==='home'?'index':name)+'.html"]');
  for(const lang of ['en','it']){
